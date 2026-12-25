@@ -1,3 +1,12 @@
-# Add any project specific ProGuard rules here.
--keepattributes *Annotation*
--keepclassmembers class kotlinx.serialization.** { *; }
+# Keep kotlinx.serialization serializers & models
+-keepattributes *Annotation*, InnerClasses
+-dontnote kotlinx.serialization.AnnotationsKt
+-keepclassmembers class kotlinx.serialization.json.** { *** Companion; }
+-keepclasseswithmembers class kotlinx.serialization.json.** { kotlinx.serialization.KSerializer serializer(...); }
+-keep,includedescriptorclasses class com.airmouse.**$$serializer { *; }
+-keepclassmembers class com.airmouse.** { *** Companion; }
+-keepclasseswithmembers class com.airmouse.** { kotlinx.serialization.KSerializer serializer(...); }
+-keep class com.google.mlkit.** { *; }
+-keep class com.google.android.gms.** { *; }
+-dontwarn com.google.mlkit.**
+-dontwarn com.google.android.gms.**
