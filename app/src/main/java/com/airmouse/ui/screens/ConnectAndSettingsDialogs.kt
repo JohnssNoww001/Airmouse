@@ -34,7 +34,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.airmouse.data.AppSettings
+import com.airmouse.data.UpdateChecker
+import com.airmouse.data.UpdateStatus
 import com.airmouse.net.AirMouseClient
+import kotlinx.coroutines.launch
 import com.airmouse.net.DiscoveredHost
 import com.airmouse.net.ProtocolConstants
 import com.airmouse.ui.theme.AppIconOption
@@ -290,7 +293,10 @@ fun SettingsDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val currentVersion = remember { UpdateChecker.getCurrentVersionName(context) }
     var iconChangedNotice by remember { mutableStateOf(false) }
+    var updateStatus by remember { mutableStateOf<UpdateStatus>(UpdateStatus.Idle) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -469,6 +475,77 @@ fun SettingsDialog(
                     Switch(
                         checked = settings.hapticFeedback,
                         onCheckedChange = { onUpdate(settings.copy(hapticFeedback = it)) }
+                    )
+                }
+
+                HorizontalDivider()
+
+                // In-app updates section
+                Text("Updates", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("AirMouse v$currentVersion", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                        val statusLabel = when (val s = updateStatus) {
+                            UpdateStatus.Idle -> "Check GitHub for newer releases"
+                            UpdateStatus.Checking -> "Checking for updates…"
+                            UpdateStatus.UpToDate -> "You're up to date!"
+                            UpdateStatus.NoReleasesYet -> "No releases published yet"
+                            is UpdateStatus.UpdateAvailable -> "New version ${s.update.versionTag} available"
+                            is UpdateStatus.Downloading -> "Downloading… ${(s.progress * 100).toInt()}%"
+                            is UpdateStatus.Error -> s.message
+                        }
+                        Text(
+                            statusLabel,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = when (updateStatus) {
+                                UpdateStatus.UpToDate, is UpdateStatus.UpdateAvailable -> MaterialTheme.colorScheme.tertiary
+                                is UpdateStatus.Error -> MaterialTheme.colorScheme.error
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
+                    }
+                    when (val s = updateStatus) {
+                        is UpdateStatus.UpdateAvailable -> {
+                            Button(
+                                onClick = {
+                                    scope.launch {
+                                        updateStatus = UpdateStatus.Downloading(0f)
+                                        updateStatus = UpdateChecker.downloadAndInstall(context, s.update) { p ->
+                                            updateStatus = UpdateStatus.Downloading(p)
+                                        }
+                                    }
+                                }
+                            ) { Text(if (s.update.apkUrl != null) "Update" else "Open") }
+                        }
+                        else -> {
+                            FilledTonalButton(
+                                enabled = updateStatus !is UpdateStatus.Checking && updateStatus !is UpdateStatus.Downloading,
+                                onClick = {
+                                    scope.launch {
+                                        updateStatus = UpdateStatus.Checking
+                                        updateStatus = UpdateChecker.checkForUpdate(currentVersion)
+                                    }
+                                }
+                            ) { Text("Check") }
+                        }
+                    }
+                }
+                if (updateStatus is UpdateStatus.Downloading) {
+                    LinearProgressIndicator(
+                        progress = { (updateStatus as UpdateStatus.Downloading).progress },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                val availNotes = (updateStatus as? UpdateStatus.UpdateAvailable)?.update?.notes
+                if (!availNotes.isNullOrBlank()) {
+                    Text(
+                        availNotes,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }

@@ -8,11 +8,13 @@
 
 *No Bluetooth. No cloud. Local network only.*
 
-[![Build](https://github.com/JohnssNoww001/AirMouse/actions/workflows/build.yml/badge.svg)](https://github.com/JohnssNoww001/AirMouse/actions/workflows/build.yml)
+[![Latest Release](https://img.shields.io/github/v/release/JohnssNoww001/Airmouse?label=Release&color=0B57D0)](https://github.com/JohnssNoww001/Airmouse/releases/latest)
 [![Platform](https://img.shields.io/badge/Android-9%2B%20(API%2028%2B)-3DDC84?logo=android&logoColor=white)](app/)
 [![Receiver](https://img.shields.io/badge/Windows-10%2F11%20(.NET%209)-0078D6?logo=windows&logoColor=white)](receiver/)
 [![UI](https://img.shields.io/badge/Material%203-Jetpack%20Compose-4285F4?logo=jetpackcompose&logoColor=white)](app/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+**[Download APK & Windows Receiver (v1.0.0)](https://github.com/JohnssNoww001/Airmouse/releases/latest)**
 
 </div>
 
@@ -30,6 +32,7 @@
 | **DESK App Launcher** | Steam Deck / Stream Deck-style grid drawer: pull installed Windows Start Menu apps over encrypted TCP, search and pin favorites, and launch them on your PC with one tap. |
 | **Multi-Touch Gamepad** | Dual virtual thumbsticks, D-Pad, ABXY, LB/RB, LT/RT, Back/Start/Xbox buttons exposed as a true **virtual Xbox 360 controller** on Windows via ViGEmBus. |
 | **Custom Widget Layouts** | Add, drag to move, resize, and delete custom shortcut, media, or text snippet buttons — persisted locally on your phone. |
+| **In-App Updates** | Built-in GitHub Releases updater in both the Android app (**Settings → Updates**) and Windows receiver (**Updates** button) so users never have to hunt for downloads manually. |
 | **Material 3 Customization** | Dynamic color (Material You) on Android 12+, 5 curated Google-style palettes (*Blue, Forest, Coral, Iris, Slate*), Light/Dark/Auto + **Pure Black (AMOLED)** mode, and **6 switchable adaptive app icons** (*Classic, Obsidian, Forest, Coral, Iris, Frost*). |
 
 ---

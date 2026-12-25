@@ -23,6 +23,8 @@
                                FontSize="12" FontWeight="SemiBold"
                                Foreground="{DynamicResource SuccessBrush}" />
                 </Border>
+                <Button x:Name="UpdateButton" Content="Updates" Style="{StaticResource TonalButton}"
+                        Click="UpdateButton_Click" Padding="14,6" Margin="0,0,8,0" />
                 <Button x:Name="ThemeToggleButton" Content="Dark" Style="{StaticResource TonalButton}"
                         Click="ThemeToggleButton_Click" Padding="14,6" />
             </StackPanel>

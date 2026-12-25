@@ -65,4 +65,12 @@ class ProtocolTest {
         assertEquals(listOf(WinVk.CTRL, WinVk.SHIFT), mods)
         assertEquals("s", key)
     }
+
+    @Test
+    fun versionComparison_detectsNewerReleases() {
+        assertTrue(com.airmouse.data.UpdateChecker.isNewerVersion("v1.1.0", "1.0.0"))
+        assertTrue(com.airmouse.data.UpdateChecker.isNewerVersion("2.0", "1.9.9"))
+        assertFalse(com.airmouse.data.UpdateChecker.isNewerVersion("v1.0.0", "1.0.0"))
+        assertFalse(com.airmouse.data.UpdateChecker.isNewerVersion("1.0.0", "1.2.0"))
+    }
 }

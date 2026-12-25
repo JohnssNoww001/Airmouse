@@ -162,6 +162,50 @@ public partial class MainWindow : Window
         catch { }
     }
 
+    private async void UpdateButton_Click(object sender, RoutedEventArgs e)
+    {
+        UpdateButton.IsEnabled = false;
+        UpdateButton.Content = "Checking…";
+        try
+        {
+            var info = await UpdateChecker.CheckAsync();
+            LastLogText.Text = info.Message;
+            if (info.HasUpdate)
+            {
+                var answer = System.Windows.MessageBox.Show(
+                    this,
+                    $"A new version ({info.LatestTag}) is available.\n\nDownload it now?",
+                    "AirMouse Update",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Information);
+                if (answer == MessageBoxResult.Yes)
+                {
+                    LastLogText.Text = $"Downloading {info.LatestTag}…";
+                    await UpdateChecker.DownloadAndOpenAsync(info);
+                    LastLogText.Text = "Update downloaded — close this window and replace AirMouseReceiver.exe.";
+                }
+            }
+            else
+            {
+                System.Windows.MessageBox.Show(
+                    this,
+                    info.Message,
+                    "AirMouse Updates",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+            }
+        }
+        catch (Exception ex)
+        {
+            LastLogText.Text = $"Update error: {ex.Message}";
+        }
+        finally
+        {
+            UpdateButton.Content = "Updates";
+            UpdateButton.IsEnabled = true;
+        }
+    }
+
     private void ThemeToggleButton_Click(object sender, RoutedEventArgs e)
     {
         var nextDark = !App.IsDarkTheme;
