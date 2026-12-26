@@ -194,10 +194,17 @@ public sealed record ControlMessage
     public long? Ts { get; set; }
     // Desk / installed PC apps
     public List<PcAppInfo>? Apps { get; set; }
+    public List<string>? AppIds { get; set; }
+    public List<PcAppIcon>? AppIcons { get; set; }
 }
 
 public sealed record PcAppInfo(
     string Id,
     string Name,
     string Path
+);
+
+public sealed record PcAppIcon(
+    string Id,
+    string IconBase64
 );

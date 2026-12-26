@@ -64,6 +64,13 @@ class AirMouseClient(context: Context, private val prefs: AppPrefs) {
     private val _isLoadingApps = MutableStateFlow(false)
     val isLoadingApps: StateFlow<Boolean> = _isLoadingApps.asStateFlow()
 
+    private val _appIcons = MutableStateFlow<Map<String, String>>(emptyMap())
+    val appIcons: StateFlow<Map<String, String>> = _appIcons.asStateFlow()
+
+    private val iconCacheDir by lazy {
+        java.io.File(appContext.filesDir, "desk_icons").apply { mkdirs() }
+    }
+
     @Volatile private var tcpSocket: Socket? = null
     @Volatile private var tcpOut: DataOutputStream? = null
     @Volatile private var udpSocket: DatagramSocket? = null
@@ -425,8 +432,28 @@ class AirMouseClient(context: Context, private val prefs: AppPrefs) {
                             }
                         }
                         "app_list" -> {
-                            _pcApps.value = msg.apps.orEmpty()
+                            val list = msg.apps.orEmpty()
+                            _pcApps.value = list
                             _isLoadingApps.value = false
+                            // Immediately request real Windows icons for apps not yet cached
+                            if (list.isNotEmpty()) {
+                                requestAppIcons(list.map { it.id })
+                            }
+                        }
+                        "app_icons" -> {
+                            val incoming = msg.appIcons.orEmpty()
+                            if (incoming.isNotEmpty()) {
+                                val next = _appIcons.value.toMutableMap()
+                                for (icon in incoming) {
+                                    if (icon.iconBase64.isNotBlank()) {
+                                        next[icon.id] = icon.iconBase64
+                                        runCatching {
+                                            java.io.File(iconCacheDir, "${icon.id}.b64").writeText(icon.iconBase64)
+                                        }
+                                    }
+                                }
+                                _appIcons.value = next
+                            }
                         }
                     }
                 }
@@ -563,6 +590,53 @@ class AirMouseClient(context: Context, private val prefs: AppPrefs) {
 
     fun launchPcApp(appIdOrName: String) {
         sendTcp(ControlMessage(type = "launch_app", command = appIdOrName))
+    }
+
+    fun loadCachedIcons(ids: List<String>) {
+        if (ids.isEmpty()) return
+        scope.launch {
+            val cur = _appIcons.value.toMutableMap()
+            var changed = false
+            for (id in ids) {
+                if (cur.containsKey(id)) continue
+                val f = java.io.File(iconCacheDir, "$id.b64")
+                if (f.exists()) {
+                    val b64 = runCatching { f.readText() }.getOrNull()
+                    if (!b64.isNullOrBlank()) {
+                        cur[id] = b64
+                        changed = true
+                    }
+                }
+            }
+            if (changed) _appIcons.value = cur
+        }
+    }
+
+    fun requestAppIcons(ids: List<String>) {
+        if (!activeFlag.get() || ids.isEmpty()) return
+        scope.launch {
+            // Load any cached icons from disk first, then ask PC only for missing ones
+            val cur = _appIcons.value.toMutableMap()
+            val missing = mutableListOf<String>()
+            var changed = false
+            for (id in ids.distinct()) {
+                if (cur.containsKey(id)) continue
+                val f = java.io.File(iconCacheDir, "$id.b64")
+                if (f.exists()) {
+                    val b64 = runCatching { f.readText() }.getOrNull()
+                    if (!b64.isNullOrBlank()) {
+                        cur[id] = b64
+                        changed = true
+                        continue
+                    }
+                }
+                missing.add(id)
+            }
+            if (changed) _appIcons.value = cur
+            if (missing.isNotEmpty()) {
+                sendTcp(ControlMessage(type = "get_app_icons", appIds = missing))
+            }
+        }
     }
 
     fun destroy() {

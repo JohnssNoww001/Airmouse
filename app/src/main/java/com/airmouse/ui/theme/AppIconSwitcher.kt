@@ -16,6 +16,7 @@ data class AppIconOption(
 
 val AppIconOptions = listOf(
     AppIconOption("classic", "Classic", "com.airmouse.IconClassic", Color(0xFF2456E6), Color.White, Color(0xFF8CF5D2)),
+    AppIconOption("nothing", "Nothing", "com.airmouse.IconNothing", Color(0xFF0B0B0C), Color(0xFFF5F5F5), Color(0xFFD71921)),
     AppIconOption("obsidian", "Obsidian", "com.airmouse.IconObsidian", Color(0xFF181A1F), Color(0xFFE3E3E3), Color(0xFFA8C7FA)),
     AppIconOption("forest", "Forest", "com.airmouse.IconForest", Color(0xFF0F6E52), Color.White, Color(0xFFB6F5DC)),
     AppIconOption("coral", "Coral", "com.airmouse.IconCoral", Color(0xFFC74736), Color.White, Color(0xFFFFDAD4)),

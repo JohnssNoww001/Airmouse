@@ -18,7 +18,7 @@ public static class ProtocolConstants
     public const int MaxPairingAttempts = 5;
     public static readonly TimeSpan HeartbeatTimeout = TimeSpan.FromSeconds(6);
 
-    public const int MaxFrameBytes = 64 * 1024;
+    public const int MaxFrameBytes = 512 * 1024;
     public const int NonceBytes = 12;
     public const int TagBytes = 16;
 

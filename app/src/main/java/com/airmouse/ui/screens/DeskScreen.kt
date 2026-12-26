@@ -1,5 +1,8 @@
 package com.airmouse.ui.screens
 
+import android.graphics.BitmapFactory
+import android.util.Base64
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,11 +23,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.airmouse.data.AppPrefs
@@ -32,6 +39,7 @@ import com.airmouse.data.PinnedDeskApp
 import com.airmouse.net.AirMouseClient
 import com.airmouse.net.ConnectionState
 import com.airmouse.net.PcAppInfo
+import com.airmouse.ui.theme.LocalIsNothingTheme
 import kotlin.math.abs
 
 private val DeckTileAccents = listOf(
@@ -54,6 +62,14 @@ private fun appInitials(name: String): String {
     }
 }
 
+private fun decodeIconBitmap(base64: String?): ImageBitmap? {
+    if (base64.isNullOrBlank()) return null
+    return runCatching {
+        val bytes = Base64.decode(base64, Base64.DEFAULT)
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+    }.getOrNull()
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DeskScreen(
@@ -62,9 +78,11 @@ fun DeskScreen(
     hapticsEnabled: Boolean
 ) {
     val haptic = LocalHapticFeedback.current
+    val isNothing = LocalIsNothingTheme.current
     val connState by client.connectionState.collectAsState()
     val pcApps by client.pcApps.collectAsState()
     val isLoadingApps by client.isLoadingApps.collectAsState()
+    val appIcons by client.appIcons.collectAsState()
 
     var pinned by remember { mutableStateOf(prefs.loadPinnedDeskApps()) }
     var manageMode by remember { mutableStateOf(false) }
@@ -72,6 +90,15 @@ fun DeskScreen(
     var launchFeedback by remember { mutableStateOf<String?>(null) }
 
     val isConnected = connState is ConnectionState.Connected
+
+    // Load cached icons immediately and fetch any missing ones when connected
+    LaunchedEffect(pinned, isConnected) {
+        val ids = pinned.map { it.id }
+        client.loadCachedIcons(ids)
+        if (isConnected && ids.isNotEmpty()) {
+            client.requestAppIcons(ids)
+        }
+    }
 
     fun persistPinned(next: List<PinnedDeskApp>) {
         pinned = next
@@ -85,6 +112,9 @@ fun DeskScreen(
         } else {
             val idx = abs(app.name.hashCode()) % DeckTileAccents.size
             persistPinned(pinned + PinnedDeskApp(id = app.id, name = app.name, colorIndex = idx))
+            if (isConnected && !appIcons.containsKey(app.id)) {
+                client.requestAppIcons(listOf(app.id))
+            }
         }
     }
 
@@ -125,7 +155,7 @@ fun DeskScreen(
                 FilterChip(
                     selected = manageMode,
                     onClick = { manageMode = !manageMode },
-                    label = { Text(if (manageMode) "Done" else "Edit") },
+                    label = { Text(if (manageMode) "Done" else "Edit", maxLines = 1) },
                     leadingIcon = {
                         Icon(
                             if (manageMode) Icons.Outlined.Check else Icons.Outlined.Edit,
@@ -145,21 +175,22 @@ fun DeskScreen(
             ) {
                 Icon(Icons.Outlined.Apps, null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Apps")
+                Text("Apps", maxLines = 1)
             }
         }
 
         // Steam Deck / Stream Deck style tile surface
+        val deckShape = RoundedCornerShape(if (isNothing) 16.dp else 26.dp)
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .clip(RoundedCornerShape(26.dp))
+                .clip(deckShape)
                 .background(MaterialTheme.colorScheme.surfaceContainerLow)
                 .border(
                     width = 1.dp,
                     color = MaterialTheme.colorScheme.outlineVariant,
-                    shape = RoundedCornerShape(26.dp)
+                    shape = deckShape
                 )
                 .padding(12.dp)
         ) {
@@ -208,7 +239,7 @@ fun DeskScreen(
                     ) {
                         Icon(Icons.Outlined.Download, null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Pull PC Apps")
+                        Text("Pull PC Apps", maxLines = 1)
                     }
                 }
             } else {
@@ -222,6 +253,7 @@ fun DeskScreen(
                         val accent = DeckTileAccents[abs(app.colorIndex) % DeckTileAccents.size]
                         DeckAppTile(
                             app = app,
+                            iconBase64 = appIcons[app.id],
                             accent = accent,
                             manageMode = manageMode,
                             onClick = {
@@ -240,7 +272,7 @@ fun DeskScreen(
         }
     }
 
-    // Searchable App Drawer Bottom Sheet
+    // Searchable App Drawer Bottom Sheet with real Windows app icons
     if (showDrawer) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         var query by remember { mutableStateOf("") }
@@ -273,7 +305,7 @@ fun DeskScreen(
                     ) {
                         Icon(Icons.Outlined.Refresh, null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text(if (isLoadingApps) "Syncing…" else "Refresh")
+                        Text(if (isLoadingApps) "Syncing…" else "Refresh", maxLines = 1)
                     }
                 }
 
@@ -341,20 +373,12 @@ fun DeskScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(accent),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            appInitials(app.name),
-                                            color = Color.White,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 14.sp
-                                        )
-                                    }
+                                    AppBadgeIcon(
+                                        name = app.name,
+                                        iconBase64 = appIcons[app.id],
+                                        accent = accent,
+                                        size = 42.dp
+                                    )
                                     Text(
                                         app.name,
                                         modifier = Modifier.weight(1f),
@@ -382,8 +406,52 @@ fun DeskScreen(
 }
 
 @Composable
+private fun AppBadgeIcon(
+    name: String,
+    iconBase64: String?,
+    accent: Color,
+    size: Dp
+) {
+    val bmp = remember(iconBase64) { decodeIconBitmap(iconBase64) }
+    if (bmp != null) {
+        Box(
+            modifier = Modifier
+                .size(size)
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerLowest),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                bitmap = bmp,
+                contentDescription = name,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(4.dp)
+            )
+        }
+    } else {
+        Box(
+            modifier = Modifier
+                .size(size)
+                .clip(RoundedCornerShape(12.dp))
+                .background(accent),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                appInitials(name),
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                fontSize = if (size >= 48.dp) 17.sp else 14.sp
+            )
+        }
+    }
+}
+
+@Composable
 private fun DeckAppTile(
     app: PinnedDeskApp,
+    iconBase64: String?,
     accent: Color,
     manageMode: Boolean,
     onClick: () -> Unit
@@ -409,8 +477,8 @@ private fun DeckAppTile(
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            accent.copy(alpha = 0.22f),
-                            accent.copy(alpha = 0.05f)
+                            accent.copy(alpha = 0.16f),
+                            accent.copy(alpha = 0.03f)
                         )
                     )
                 )
@@ -431,20 +499,12 @@ private fun DeckAppTile(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(accent),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        appInitials(app.name),
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
-                    )
-                }
+                AppBadgeIcon(
+                    name = app.name,
+                    iconBase64 = iconBase64,
+                    accent = accent,
+                    size = 48.dp
+                )
                 Spacer(Modifier.height(8.dp))
                 Text(
                     app.name,

@@ -1,5 +1,6 @@
 package com.airmouse.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -39,9 +40,47 @@ fun KeyboardScreen(
     var shiftOn by remember { mutableStateOf(false) }
     var metaOn by remember { mutableStateOf(false) }
     var fnOn by remember { mutableStateOf(false) }
+    var altTabHolding by remember { mutableStateOf(false) }
+
+    // Always release held Alt if user navigates away from Keyboard
+    DisposableEffect(Unit) {
+        onDispose {
+            if (altTabHolding) {
+                client.keyState(keyCode = WinVk.ALT, down = false)
+            }
+        }
+    }
 
     fun pulse() {
         if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    }
+
+    fun startAltTabHold() {
+        pulse()
+        if (!altTabHolding) {
+            altTabHolding = true
+            client.keyState(keyCode = WinVk.ALT, down = true)
+            client.keyTap(keyName = "tab")
+        } else {
+            client.keyTap(keyName = "tab")
+        }
+    }
+
+    fun commitAltTab() {
+        pulse()
+        if (altTabHolding) {
+            altTabHolding = false
+            client.keyState(keyCode = WinVk.ALT, down = false)
+        }
+    }
+
+    fun cancelAltTab() {
+        pulse()
+        if (altTabHolding) {
+            altTabHolding = false
+            client.keyTap(keyName = "escape")
+            client.keyState(keyCode = WinVk.ALT, down = false)
+        }
     }
 
     fun activeMods(): List<Int> = buildList {
@@ -60,12 +99,17 @@ fun KeyboardScreen(
 
     fun tapKey(keyName: String) {
         pulse()
+        if (altTabHolding) {
+            // Allow arrow keys to navigate inside Windows Alt+Tab overlay
+            client.keyTap(keyName = keyName)
+            return
+        }
         val mods = activeMods()
         client.keyTap(keyName = keyName, modifiers = mods.ifEmpty { null })
         if (mods.isNotEmpty()) clearModifiers()
     }
 
-    fun tapCombo(label: String, mods: List<Int>, key: String) {
+    fun tapCombo(mods: List<Int>, key: String) {
         pulse()
         client.keyTap(keyName = key, modifiers = mods)
     }
@@ -107,26 +151,90 @@ fun KeyboardScreen(
                         unicodeText = ""
                     }
                 },
-                modifier = Modifier.size(52.dp)
+                modifier = Modifier.size(50.dp)
             ) {
                 Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = "Send text")
             }
         }
 
-        // Quick shortcut chips
+        // Dedicated Alt+Tab Hold-to-Switch Control Card (easy thumb reach!)
+        AnimatedVisibility(visible = altTabHolding) {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RepeatHoldSurface(
+                        onStep = {
+                            pulse()
+                            client.keyTap(keyName = "tab", modifiers = listOf(WinVk.SHIFT))
+                        },
+                        modifier = Modifier.weight(1f).height(44.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        initialDelayMs = 300L,
+                        repeatIntervalMs = 220L
+                    ) { Text("← Prev", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+
+                    RepeatHoldSurface(
+                        onStep = {
+                            pulse()
+                            client.keyTap(keyName = "tab")
+                        },
+                        modifier = Modifier.weight(1f).height(44.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        initialDelayMs = 300L,
+                        repeatIntervalMs = 220L
+                    ) { Text("Tab →", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+
+                    Button(
+                        onClick = ::commitAltTab,
+                        modifier = Modifier.weight(1f).height(44.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(0.dp)
+                    ) { Text("Open", fontSize = 13.sp, maxLines = 1) }
+
+                    OutlinedButton(
+                        onClick = ::cancelAltTab,
+                        modifier = Modifier.height(44.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+                    ) { Text("Esc", fontSize = 12.sp, maxLines = 1) }
+                }
+            }
+        }
+
+        // Quick shortcut chips (with hold-mode Alt+Tab!)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            AssistChip(onClick = { tapCombo("Copy", listOf(WinVk.CTRL), "c") }, label = { Text("Ctrl+C") })
-            AssistChip(onClick = { tapCombo("Paste", listOf(WinVk.CTRL), "v") }, label = { Text("Ctrl+V") })
-            AssistChip(onClick = { tapCombo("Undo", listOf(WinVk.CTRL), "z") }, label = { Text("Ctrl+Z") })
-            AssistChip(onClick = { tapCombo("Select all", listOf(WinVk.CTRL), "a") }, label = { Text("Ctrl+A") })
-            AssistChip(onClick = { tapCombo("Alt+Tab", listOf(WinVk.ALT), "tab") }, label = { Text("Alt+Tab") })
-            AssistChip(onClick = { tapCombo("Desktop", listOf(WinVk.META), "d") }, label = { Text("Win+D") })
-            AssistChip(onClick = { tapCombo("TaskMgr", listOf(WinVk.CTRL, WinVk.SHIFT), "escape") }, label = { Text("TaskMgr") })
+            FilterChip(
+                selected = altTabHolding,
+                onClick = { if (altTabHolding) commitAltTab() else startAltTabHold() },
+                label = { Text(if (altTabHolding) "Alt+Tab (Held)" else "Alt+Tab", maxLines = 1) },
+                leadingIcon = {
+                    Icon(Icons.Outlined.SwapHoriz, null, modifier = Modifier.size(16.dp))
+                }
+            )
+            AssistChip(onClick = { tapCombo(listOf(WinVk.CTRL), "c") }, label = { Text("Ctrl+C", maxLines = 1) })
+            AssistChip(onClick = { tapCombo(listOf(WinVk.CTRL), "v") }, label = { Text("Ctrl+V", maxLines = 1) })
+            AssistChip(onClick = { tapCombo(listOf(WinVk.CTRL), "z") }, label = { Text("Ctrl+Z", maxLines = 1) })
+            AssistChip(onClick = { tapCombo(listOf(WinVk.CTRL), "a") }, label = { Text("Ctrl+A", maxLines = 1) })
+            AssistChip(onClick = { tapCombo(listOf(WinVk.META), "d") }, label = { Text("Win+D", maxLines = 1) })
+            AssistChip(onClick = { tapCombo(listOf(WinVk.CTRL, WinVk.SHIFT), "escape") }, label = { Text("TaskMgr", maxLines = 1) })
         }
 
         // Sticky modifiers + local Fn layer toggle
@@ -186,7 +294,7 @@ fun KeyboardScreen(
                 modifier = Modifier.weight(0.9f).fillMaxHeight(),
                 shape = RoundedCornerShape(14.dp),
                 contentPadding = PaddingValues(0.dp)
-            ) { Text("Tab", fontSize = 13.sp) }
+            ) { Text("Tab", fontSize = 13.sp, maxLines = 1) }
 
             RepeatHoldSurface(
                 onStep = { tapKey("space") },
@@ -194,7 +302,7 @@ fun KeyboardScreen(
                 shape = RoundedCornerShape(14.dp),
                 initialDelayMs = 350L,
                 repeatIntervalMs = 65L
-            ) { Text("Space", fontSize = 13.sp) }
+            ) { Text("Space", fontSize = 13.sp, maxLines = 1) }
 
             RepeatHoldSurface(
                 onStep = { tapKey("backspace") },
@@ -210,17 +318,17 @@ fun KeyboardScreen(
                 shape = RoundedCornerShape(14.dp),
                 initialDelayMs = 300L,
                 repeatIntervalMs = 60L
-            ) { Text("Del", fontSize = 13.sp) }
+            ) { Text("Del", fontSize = 13.sp, maxLines = 1) }
 
             Button(
-                onClick = { tapKey("enter") },
+                onClick = { if (altTabHolding) commitAltTab() else tapKey("enter") },
                 modifier = Modifier.weight(1.1f).fillMaxHeight(),
                 shape = RoundedCornerShape(14.dp),
                 contentPadding = PaddingValues(0.dp)
-            ) { Text("Enter", fontSize = 13.sp) }
+            ) { Text(if (altTabHolding) "Pick" else "Enter", fontSize = 13.sp, maxLines = 1) }
         }
 
-        // Arrow keys cluster
+        // Arrow keys cluster (hold-to-repeat)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.Center,
@@ -287,7 +395,7 @@ private fun ModToggleKey(
         colors = colors,
         contentPadding = PaddingValues(0.dp)
     ) {
-        Text(label, fontSize = 13.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
+        Text(label, fontSize = 13.sp, maxLines = 1, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
     }
 }
 
@@ -299,7 +407,7 @@ private fun KeyRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(46.dp),
+            .height(44.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         keys.forEach { (label, code) ->

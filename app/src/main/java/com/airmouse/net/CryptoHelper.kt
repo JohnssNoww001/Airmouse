@@ -25,7 +25,7 @@ object ProtocolConstants {
     const val PAIR_INFO = "airmouse-pair-v1"
     const val SESSION_INFO = "airmouse-session-v1"
 
-    const val MAX_FRAME_BYTES = 64 * 1024
+    const val MAX_FRAME_BYTES = 512 * 1024
     const val NONCE_BYTES = 12
     const val TAG_BITS = 128
     const val TAG_BYTES = 16

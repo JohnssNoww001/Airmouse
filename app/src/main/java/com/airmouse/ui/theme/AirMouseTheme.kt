@@ -2,10 +2,59 @@ package com.airmouse.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+val LocalIsNothingTheme = staticCompositionLocalOf { false }
+
+private val MaterialShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(28.dp)
+)
+
+private val NothingShapes = Shapes(
+    extraSmall = RoundedCornerShape(4.dp),
+    small = RoundedCornerShape(6.dp),
+    medium = RoundedCornerShape(10.dp),
+    large = RoundedCornerShape(14.dp),
+    extraLarge = RoundedCornerShape(16.dp)
+)
+
+private val MaterialTypography = Typography(
+    titleLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 28.sp),
+    titleMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.1.sp),
+    titleSmall = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.1.sp),
+    labelLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp),
+    labelMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp),
+    labelSmall = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 16.sp),
+    bodyMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 20.sp),
+    bodySmall = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 16.sp)
+)
+
+private val NothingTypography = Typography(
+    titleLarge = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 21.sp, lineHeight = 26.sp, letterSpacing = 2.0.sp),
+    titleMedium = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 22.sp, letterSpacing = 1.4.sp),
+    titleSmall = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 1.2.sp),
+    headlineSmall = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = 1.8.sp),
+    labelLarge = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 1.1.sp),
+    labelMedium = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, lineHeight = 15.sp, letterSpacing = 0.8.sp),
+    labelSmall = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Medium, fontSize = 10.sp, lineHeight = 14.sp, letterSpacing = 0.8.sp),
+    bodyMedium = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 19.sp, letterSpacing = 0.4.sp),
+    bodySmall = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Normal, fontSize = 11.sp, lineHeight = 15.sp, letterSpacing = 0.5.sp)
+)
 
 data class ColorPresetOption(
     val id: String,
@@ -15,6 +64,7 @@ data class ColorPresetOption(
 
 val ColorPresets = listOf(
     ColorPresetOption("dynamic", "You", Color(0xFF4285F4)),
+    ColorPresetOption("nothing", "Nothing", Color(0xFFD71921)),
     ColorPresetOption("blue", "Blue", Color(0xFF0B57D0)),
     ColorPresetOption("green", "Forest", Color(0xFF146C2E)),
     ColorPresetOption("coral", "Coral", Color(0xFFC74736)),
@@ -162,6 +212,34 @@ private val SlateDark = darkColorScheme(
     outline = Color(0xFF8B9196), outlineVariant = Color(0xFF41474C)
 )
 
+private val NothingLight = lightColorScheme(
+    primary = Color(0xFFD71921), onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFF1B1B1D), onPrimaryContainer = Color(0xFFFFFFFF),
+    secondary = Color(0xFF1B1B1D), onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFE6E6E8), onSecondaryContainer = Color(0xFF111113),
+    tertiary = Color(0xFFD71921), tertiaryContainer = Color(0xFFFFDAD6), onTertiaryContainer = Color(0xFF410002),
+    background = Color(0xFFF5F5F7), onBackground = Color(0xFF0E0E10),
+    surface = Color(0xFFF5F5F7), onSurface = Color(0xFF0E0E10),
+    surfaceVariant = Color(0xFFEAEAEF), onSurfaceVariant = Color(0xFF4E4E54),
+    surfaceContainerLowest = Color(0xFFFFFFFF), surfaceContainerLow = Color(0xFFFAFAFC),
+    surfaceContainer = Color(0xFFF0F0F3), surfaceContainerHigh = Color(0xFFE6E6EB),
+    outline = Color(0xFF76767C), outlineVariant = Color(0xFFCDCDD2)
+)
+
+private val NothingDark = darkColorScheme(
+    primary = Color(0xFFD71921), onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFF232326), onPrimaryContainer = Color(0xFFF5F5F5),
+    secondary = Color(0xFFE5E5E7), onSecondary = Color(0xFF121214),
+    secondaryContainer = Color(0xFF1C1C1E), onSecondaryContainer = Color(0xFFF2F2F4),
+    tertiary = Color(0xFFFF4D55), tertiaryContainer = Color(0xFF3E0A0E), onTertiaryContainer = Color(0xFFFFDAD6),
+    background = Color(0xFF0A0A0B), onBackground = Color(0xFFF5F5F7),
+    surface = Color(0xFF0A0A0B), onSurface = Color(0xFFF5F5F7),
+    surfaceVariant = Color(0xFF1C1C1F), onSurfaceVariant = Color(0xFFB5B5BC),
+    surfaceContainerLowest = Color(0xFF000000), surfaceContainerLow = Color(0xFF111113),
+    surfaceContainer = Color(0xFF161618), surfaceContainerHigh = Color(0xFF1F1F22),
+    outline = Color(0xFF6B6B73), outlineVariant = Color(0xFF2F2F34)
+)
+
 @Composable
 fun AirMouseTheme(
     themeMode: String = "system",
@@ -180,6 +258,7 @@ fun AirMouseTheme(
             val ctx = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
         }
+        colorPreset == "nothing" -> if (darkTheme) NothingDark else NothingLight
         colorPreset == "green" -> if (darkTheme) GreenDark else GreenLight
         colorPreset == "coral" -> if (darkTheme) CoralDark else CoralLight
         colorPreset == "purple" -> if (darkTheme) PurpleDark else PurpleLight
@@ -187,6 +266,7 @@ fun AirMouseTheme(
         else -> if (darkTheme) BlueDark else BlueLight
     }
 
+    val isNothing = colorPreset == "nothing"
     val colorScheme = if (darkTheme && amoledDark) {
         baseScheme.copy(
             background = Color.Black,
@@ -200,9 +280,12 @@ fun AirMouseTheme(
         baseScheme
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography(),
-        content = content
-    )
+    CompositionLocalProvider(LocalIsNothingTheme provides isNothing) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = if (isNothing) NothingTypography else MaterialTypography,
+            shapes = if (isNothing) NothingShapes else MaterialShapes,
+            content = content
+        )
+    }
 }

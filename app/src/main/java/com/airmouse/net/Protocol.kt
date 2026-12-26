@@ -60,6 +60,12 @@ data class PcAppInfo(
 )
 
 @Serializable
+data class PcAppIcon(
+    val id: String,
+    val iconBase64: String
+)
+
+@Serializable
 data class ControlMessage(
     val type: String,
     val dx: Float? = null,
@@ -82,7 +88,9 @@ data class ControlMessage(
     val lt: Int? = null,
     val rt: Int? = null,
     val ts: Long? = null,
-    val apps: List<PcAppInfo>? = null
+    val apps: List<PcAppInfo>? = null,
+    val appIds: List<String>? = null,
+    val appIcons: List<PcAppIcon>? = null
 )
 
 object FrameIO {

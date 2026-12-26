@@ -571,6 +571,40 @@ public sealed class AirMouseServer : IDisposable
                 }
                 break;
 
+            case "get_app_icons":
+                if (reliable && msg.AppIds is { Count: > 0 })
+                {
+                    var requested = msg.AppIds.Distinct(StringComparer.OrdinalIgnoreCase).Take(240).ToList();
+                    _ = Task.Run(async () =>
+                    {
+                        try
+                        {
+                            var totalSent = 0;
+                            for (var i = 0; i < requested.Count; i += 10)
+                            {
+                                if (session.Cts.IsCancellationRequested) break;
+                                var chunk = requested.Skip(i).Take(10).ToList();
+                                var icons = _appCatalog.ExtractIcons(chunk);
+                                if (icons.Count > 0)
+                                {
+                                    totalSent += icons.Count;
+                                    await session.SendAsync(new ControlMessage
+                                    {
+                                        Type = "app_icons",
+                                        AppIcons = icons
+                                    });
+                                }
+                            }
+                            Log($"Sent {totalSent}/{requested.Count} app icons to {session.DeviceName}");
+                        }
+                        catch (Exception ex)
+                        {
+                            Log($"Icon send error: {ex.Message}");
+                        }
+                    });
+                }
+                break;
+
             case "launch_app":
                 if (!string.IsNullOrWhiteSpace(msg.Command))
                 {
