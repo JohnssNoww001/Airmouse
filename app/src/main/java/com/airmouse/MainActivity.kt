@@ -1,7 +1,10 @@
 package com.airmouse
 
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -61,6 +64,7 @@ class MainActivity : ComponentActivity() {
             var settings by remember { mutableStateOf(initialSettings) }
             var currentTab by remember { mutableStateOf(NavTab.Trackpad) }
             var showConnect by remember { mutableStateOf(false) }
+            var showTools by remember { mutableStateOf(false) }
             var showSettings by remember { mutableStateOf(false) }
             var airMouseActive by remember { mutableStateOf(false) }
 
@@ -79,6 +83,7 @@ class MainActivity : ComponentActivity() {
 
             LaunchedEffect(Unit) {
                 client.autoConnectLastIfNeeded()
+                handleShareIntent(intent)
             }
 
             fun toggleOrientation() {
@@ -147,6 +152,12 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                             actions = {
+                                IconButton(onClick = { showTools = true }) {
+                                    Icon(
+                                        Icons.Outlined.Widgets,
+                                        contentDescription = "PC Hub & Tools"
+                                    )
+                                }
                                 IconButton(onClick = ::toggleOrientation) {
                                     Icon(
                                         Icons.Outlined.ScreenRotation,
@@ -253,6 +264,9 @@ class MainActivity : ComponentActivity() {
                     if (showConnect) {
                         ConnectDialog(client = client, onDismiss = { showConnect = false })
                     }
+                    if (showTools) {
+                        ToolsSheet(client = client, onDismiss = { showTools = false })
+                    }
                     if (showSettings) {
                         SettingsDialog(
                             settings = settings,
@@ -265,6 +279,31 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleShareIntent(intent)
+    }
+
+    private fun handleShareIntent(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_SEND) return
+        if (intent.type == "text/plain") {
+            val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
+            if (sharedText.startsWith("http://", true) || sharedText.startsWith("https://", true)) {
+                client.openUrlOnPc(sharedText)
+            } else if (sharedText.isNotEmpty()) {
+                client.sendClipboardToPc(sharedText)
+            }
+        } else {
+            val uri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableExtra(Intent.EXTRA_STREAM)
+            }
+            if (uri != null) client.sendFileToPc(uri)
         }
     }
 

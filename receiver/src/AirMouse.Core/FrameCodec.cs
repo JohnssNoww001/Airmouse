@@ -196,6 +196,15 @@ public sealed record ControlMessage
     public List<PcAppInfo>? Apps { get; set; }
     public List<string>? AppIds { get; set; }
     public List<PcAppIcon>? AppIcons { get; set; }
+    // Volume / File transfer / Screen peek
+    public int? Volume { get; set; }          // 0..100
+    public bool? Muted { get; set; }
+    public string? TransferId { get; set; }
+    public string? FileName { get; set; }
+    public long? FileSize { get; set; }
+    public string? DataBase64 { get; set; }
+    public int? ChunkIndex { get; set; }
+    public int? TotalChunks { get; set; }
 }
 
 public sealed record PcAppInfo(

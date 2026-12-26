@@ -1,7 +1,14 @@
 package com.airmouse.net
 
+import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.net.wifi.WifiManager
+import android.os.Environment
+import android.provider.MediaStore
+import android.provider.OpenableColumns
+import android.widget.Toast
 import com.airmouse.data.AppPrefs
 import com.airmouse.data.SavedHost
 import kotlinx.coroutines.*
@@ -66,6 +73,30 @@ class AirMouseClient(context: Context, private val prefs: AppPrefs) {
 
     private val _appIcons = MutableStateFlow<Map<String, String>>(emptyMap())
     val appIcons: StateFlow<Map<String, String>> = _appIcons.asStateFlow()
+
+    private val _captureStatus = MutableStateFlow<String?>(null)
+    val captureStatus: StateFlow<String?> = _captureStatus.asStateFlow()
+
+    private val _isRecording = MutableStateFlow(false)
+    val isRecording: StateFlow<Boolean> = _isRecording.asStateFlow()
+
+    private val _isRecordingPaused = MutableStateFlow(false)
+    val isRecordingPaused: StateFlow<Boolean> = _isRecordingPaused.asStateFlow()
+
+    private val _pcVolume = MutableStateFlow(50)
+    val pcVolume: StateFlow<Int> = _pcVolume.asStateFlow()
+
+    private val _pcMuted = MutableStateFlow(false)
+    val pcMuted: StateFlow<Boolean> = _pcMuted.asStateFlow()
+
+    private val _transferStatus = MutableStateFlow<String?>(null)
+    val transferStatus: StateFlow<String?> = _transferStatus.asStateFlow()
+
+    private val _peekFrameBase64 = MutableStateFlow<String?>(null)
+    val peekFrameBase64: StateFlow<String?> = _peekFrameBase64.asStateFlow()
+
+    private val incomingTransfers = mutableMapOf<String, Pair<String, java.io.ByteArrayOutputStream>>()
+    private val incomingKinds = mutableMapOf<String, String>()
 
     private val iconCacheDir by lazy {
         java.io.File(appContext.filesDir, "desk_icons").apply { mkdirs() }
@@ -455,6 +486,82 @@ class AirMouseClient(context: Context, private val prefs: AppPrefs) {
                                 _appIcons.value = next
                             }
                         }
+                        "capture_status" -> {
+                            _captureStatus.value = msg.text
+                            when (msg.command) {
+                                "recording_on" -> {
+                                    _isRecording.value = true
+                                    _isRecordingPaused.value = false
+                                }
+                                "recording_paused" -> {
+                                    _isRecording.value = true
+                                    _isRecordingPaused.value = true
+                                }
+                                "recording_off" -> {
+                                    _isRecording.value = false
+                                    _isRecordingPaused.value = false
+                                }
+                            }
+                        }
+                        "volume_state" -> {
+                            msg.volume?.let { _pcVolume.value = it }
+                            msg.muted?.let { _pcMuted.value = it }
+                        }
+                        "clipboard_value" -> {
+                            val text = msg.text.orEmpty()
+                            if (text.isNotEmpty()) {
+                                withContext(Dispatchers.Main) {
+                                    val cm = appContext.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                    cm.setPrimaryClip(android.content.ClipData.newPlainText("AirMouse PC", text))
+                                    Toast.makeText(appContext, "PC clipboard copied to phone", Toast.LENGTH_SHORT).show()
+                                }
+                                _transferStatus.value = "Copied PC clipboard (${text.length} chars)"
+                            } else {
+                                _transferStatus.value = "PC clipboard is empty"
+                            }
+                        }
+                        "open_url" -> {
+                            val url = msg.text.orEmpty().trim()
+                            if (url.startsWith("http://", true) || url.startsWith("https://", true)) {
+                                withContext(Dispatchers.Main) {
+                                    runCatching {
+                                        appContext.startActivity(
+                                            Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        )
+                                    }
+                                }
+                                _transferStatus.value = "Opened link from PC"
+                            }
+                        }
+                        "file_received" -> {
+                            _transferStatus.value = msg.text ?: "Sent file to PC"
+                        }
+                        "file_start" -> {
+                            val tid = msg.transferId ?: return@launch
+                            val name = msg.fileName ?: "file.bin"
+                            incomingTransfers[tid] = name to java.io.ByteArrayOutputStream()
+                            incomingKinds[tid] = msg.command ?: "file"
+                            _transferStatus.value = "Receiving $name…"
+                        }
+                        "file_chunk" -> {
+                            val tid = msg.transferId ?: return@launch
+                            val b64 = msg.dataBase64 ?: return@launch
+                            val pair = incomingTransfers[tid] ?: return@launch
+                            runCatching {
+                                pair.second.write(Base64.getDecoder().decode(b64))
+                            }
+                        }
+                        "file_end" -> {
+                            val tid = msg.transferId ?: return@launch
+                            val pair = incomingTransfers.remove(tid) ?: return@launch
+                            val kind = incomingKinds.remove(tid) ?: "file"
+                            val bytes = pair.second.toByteArray()
+                            saveIncomingFile(pair.first, bytes, isScreenshot = kind == "screenshot")
+                        }
+                        "screen_peek_frame" -> {
+                            _peekFrameBase64.value = msg.dataBase64
+                        }
                     }
                 }
             } catch (_: Exception) {
@@ -590,6 +697,158 @@ class AirMouseClient(context: Context, private val prefs: AppPrefs) {
 
     fun launchPcApp(appIdOrName: String) {
         sendTcp(ControlMessage(type = "launch_app", command = appIdOrName))
+    }
+
+    // --- 2-Way Clipboard, URLs, Volume, File Transfer & Screen Peek ---
+    fun sendClipboardToPc(text: String) {
+        if (text.isEmpty()) return
+        sendTcp(ControlMessage(type = "clipboard_set", text = text))
+        _transferStatus.value = "Sent clipboard to PC (${text.length} chars)"
+    }
+
+    fun requestClipboardFromPc() {
+        sendTcp(ControlMessage(type = "clipboard_get"))
+    }
+
+    fun openUrlOnPc(url: String) {
+        val trimmed = url.trim()
+        if (trimmed.isEmpty()) return
+        sendTcp(ControlMessage(type = "open_url", text = trimmed))
+        _transferStatus.value = "Opened link on PC"
+    }
+
+    fun requestVolume() = sendTcp(ControlMessage(type = "volume_get"))
+
+    fun setVolume(volume: Int, muted: Boolean? = null) {
+        _pcVolume.value = volume.coerceIn(0, 100)
+        if (muted != null) _pcMuted.value = muted
+        sendTcp(ControlMessage(type = "volume_set", volume = volume.coerceIn(0, 100), muted = muted))
+    }
+
+    fun startScreenPeek() = sendTcp(ControlMessage(type = "screen_peek_start"))
+
+    fun stopScreenPeek() {
+        _peekFrameBase64.value = null
+        sendTcp(ControlMessage(type = "screen_peek_stop"))
+    }
+
+    fun clearTransferStatus() {
+        _transferStatus.value = null
+    }
+
+    fun sendFileToPc(uri: Uri) {
+        if (!activeFlag.get()) {
+            _transferStatus.value = "Not connected to PC"
+            return
+        }
+        scope.launch {
+            try {
+                val cr = appContext.contentResolver
+                var fileName = "shared_file"
+                var fileSize = 0L
+                cr.query(uri, null, null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                        val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
+                        if (nameIdx >= 0) fileName = cursor.getString(nameIdx) ?: fileName
+                        if (sizeIdx >= 0) fileSize = cursor.getLong(sizeIdx)
+                    }
+                }
+                val bytes = cr.openInputStream(uri)?.use { it.readBytes() }
+                    ?: throw IllegalStateException("Could not read selected file")
+                val transferId = java.util.UUID.randomUUID().toString()
+                val chunkSize = 48 * 1024
+                val totalChunks = maxOf(1, (bytes.size + chunkSize - 1) / chunkSize)
+                _transferStatus.value = "Sending $fileName…"
+
+                sendTcp(
+                    ControlMessage(
+                        type = "file_start",
+                        transferId = transferId,
+                        fileName = fileName,
+                        fileSize = bytes.size.toLong(),
+                        totalChunks = totalChunks
+                    )
+                )
+                val enc = Base64.getEncoder()
+                var offset = 0
+                var idx = 0
+                while (offset < bytes.size) {
+                    val end = minOf(bytes.size, offset + chunkSize)
+                    val chunk = bytes.copyOfRange(offset, end)
+                    sendTcp(
+                        ControlMessage(
+                            type = "file_chunk",
+                            transferId = transferId,
+                            chunkIndex = idx++,
+                            dataBase64 = enc.encodeToString(chunk)
+                        )
+                    )
+                    offset = end
+                    delay(8L)
+                }
+                sendTcp(
+                    ControlMessage(
+                        type = "file_end",
+                        transferId = transferId,
+                        fileName = fileName
+                    )
+                )
+                _transferStatus.value = "Sent $fileName to PC"
+            } catch (e: Exception) {
+                _transferStatus.value = "File send failed: ${e.message}"
+            }
+        }
+    }
+
+    private suspend fun saveIncomingFile(fileName: String, bytes: ByteArray, isScreenshot: Boolean) {
+        try {
+            val cr = appContext.contentResolver
+            val isImage = isScreenshot ||
+                fileName.endsWith(".png", true) ||
+                fileName.endsWith(".jpg", true) ||
+                fileName.endsWith(".jpeg", true) ||
+                fileName.endsWith(".webp", true)
+
+            val mime = when {
+                fileName.endsWith(".png", true) -> "image/png"
+                fileName.endsWith(".jpg", true) || fileName.endsWith(".jpeg", true) -> "image/jpeg"
+                fileName.endsWith(".webp", true) -> "image/webp"
+                fileName.endsWith(".pdf", true) -> "application/pdf"
+                else -> "application/octet-stream"
+            }
+
+            if (isImage) {
+                val values = ContentValues().apply {
+                    put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
+                    put(MediaStore.Images.Media.MIME_TYPE, mime)
+                    put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/AirMouse")
+                }
+                val uri = cr.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                if (uri != null) {
+                    cr.openOutputStream(uri)?.use { it.write(bytes) }
+                }
+                _transferStatus.value = "Saved $fileName to Pictures/AirMouse"
+            } else {
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                    put(MediaStore.Downloads.MIME_TYPE, mime)
+                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/AirMouse")
+                }
+                val uri = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                    cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                } else null
+                if (uri != null) {
+                    cr.openOutputStream(uri)?.use { it.write(bytes) }
+                }
+                _transferStatus.value = "Saved $fileName to Downloads/AirMouse"
+            }
+            withContext(Dispatchers.Main) {
+                Toast.makeText(appContext, "Received $fileName from PC", Toast.LENGTH_SHORT).show()
+            }
+        } catch (e: Exception) {
+            _transferStatus.value = "Failed to save $fileName"
+        }
     }
 
     fun loadCachedIcons(ids: List<String>) {

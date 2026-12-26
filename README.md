@@ -14,7 +14,7 @@
 [![UI](https://img.shields.io/badge/Material%203-Jetpack%20Compose-4285F4?logo=jetpackcompose&logoColor=white)](app/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**[Download APK & Windows Receiver (v1.0.0)](https://github.com/JohnssNoww001/Airmouse/releases/latest)**
+**[Download APK & Windows Receiver (v1.1.0)](https://github.com/JohnssNoww001/Airmouse/releases/latest)**
 
 </div>
 
@@ -32,6 +32,9 @@
 | **DESK App Launcher** | Steam Deck / Stream Deck-style grid drawer: pull installed Windows Start Menu apps over encrypted TCP, search and pin favorites, and launch them on your PC with one tap. |
 | **Multi-Touch Gamepad** | Dual virtual thumbsticks, D-Pad, ABXY, LB/RB, LT/RT, Back/Start/Xbox buttons exposed as a true **virtual Xbox 360 controller** on Windows via ViGEmBus. |
 | **Custom Widget Layouts** | Add, drag to move, resize, and delete custom shortcut, media, or text snippet buttons — persisted locally on your phone. |
+| **Two-Way Share & Clipboard** | Drag-and-drop or browse files PC ↔ Phone, Android **Share Sheet** integration, 2-way clipboard sync, and send URLs to open on either device. |
+| **Capture, Volume & Power** | Full screenshot (saved + copied + **Save to Phone**), Snipping Tool, Screen Record (start/stop/pause/mic mute), live CoreAudio **Master Volume Slider**, **Screen Peek** live PC preview, and Power Controls (*Lock, Display Off, Sleep, Restart, Shutdown*). |
+| **System Tray & Auto-Start** | Redesigned Material 3 sidebar Windows receiver with minimize-to-tray and optional Start with Windows. |
 | **In-App Updates** | Built-in GitHub Releases updater in both the Android app (**Settings → Updates**) and Windows receiver (**Updates** button) so users never have to hunt for downloads manually. |
 | **Material 3 Customization** | Dynamic color (Material You) on Android 12+, 5 curated Google-style palettes (*Blue, Forest, Coral, Iris, Slate*), Light/Dark/Auto + **Pure Black (AMOLED)** mode, and **6 switchable adaptive app icons** (*Classic, Obsidian, Forest, Coral, Iris, Frost*). |
 

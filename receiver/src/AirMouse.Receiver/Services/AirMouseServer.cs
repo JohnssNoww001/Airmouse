@@ -18,6 +18,7 @@ public sealed class ActiveSession : IDisposable
     public required NetworkStream Stream { get; init; }
     public ReplayWindow UdpReplay { get; } = new();
     public CancellationTokenSource Cts { get; } = new();
+    public CancellationTokenSource? PeekCts { get; set; }
     public DateTimeOffset LastSeenUtc { get; set; } = DateTimeOffset.UtcNow;
     public ulong S2CTcpCounter;
     public ulong C2STcpCounter;
@@ -56,6 +57,8 @@ public sealed class AirMouseServer : IDisposable
     private readonly WindowsInputInjector _injector;
     private readonly VirtualGamepadService _gamepad;
     private readonly WindowsAppCatalog _appCatalog = new();
+    private readonly WindowsScreenCapture _capture = new();
+    public FileTransferService FileTransfers { get; } = new();
     private readonly string _serverId;
     private readonly string _serverName;
 
@@ -154,6 +157,33 @@ public sealed class AirMouseServer : IDisposable
 
     public bool IsDeviceConnected(string deviceId) =>
         _sessionsById.Values.Any(s => string.Equals(s.DeviceId, deviceId, StringComparison.Ordinal));
+
+    public async Task<bool> SendFileToActivePhoneAsync(string filePath)
+    {
+        var session = _sessionsById.Values.FirstOrDefault();
+        if (session is null) return false;
+        await FileTransfers.SendFileAsync(session, filePath, isScreenshot: false);
+        Log($"Sent file to {session.DeviceName}: {Path.GetFileName(filePath)}");
+        return true;
+    }
+
+    public async Task<bool> SendClipboardToActivePhoneAsync(string text)
+    {
+        var session = _sessionsById.Values.FirstOrDefault();
+        if (session is null || string.IsNullOrEmpty(text)) return false;
+        await session.SendAsync(new ControlMessage { Type = "clipboard_value", Text = text });
+        Log($"Sent clipboard to {session.DeviceName}");
+        return true;
+    }
+
+    public async Task<bool> SendUrlToActivePhoneAsync(string url)
+    {
+        var session = _sessionsById.Values.FirstOrDefault();
+        if (session is null || string.IsNullOrWhiteSpace(url)) return false;
+        await session.SendAsync(new ControlMessage { Type = "open_url", Text = url.Trim() });
+        Log($"Sent link to {session.DeviceName}");
+        return true;
+    }
 
     public void RevokeDevice(string deviceId)
     {
@@ -540,7 +570,7 @@ public sealed class AirMouseServer : IDisposable
 
             case "command":
                 if (!string.IsNullOrEmpty(msg.Command))
-                    _injector.ExecuteCommand(msg.Command);
+                    await HandleCommandAsync(session, msg.Command, reliable);
                 break;
 
             case "gamepad":
@@ -613,6 +643,84 @@ public sealed class AirMouseServer : IDisposable
                 }
                 break;
 
+            // --- 2-Way Clipboard ---
+            case "clipboard_set":
+                if (msg.Text is not null)
+                {
+                    WindowsSystemService.SetClipboardText(msg.Text);
+                    Log($"Clipboard updated from {session.DeviceName}");
+                }
+                break;
+
+            case "clipboard_get":
+                if (reliable)
+                {
+                    var clip = WindowsSystemService.GetClipboardText();
+                    await session.SendAsync(new ControlMessage { Type = "clipboard_value", Text = clip });
+                }
+                break;
+
+            // --- Open URL on PC ---
+            case "open_url":
+                if (!string.IsNullOrWhiteSpace(msg.Text) && WindowsSystemService.TryOpenUrl(msg.Text))
+                    Log($"Opened link from {session.DeviceName}");
+                break;
+
+            // --- Master Volume ---
+            case "volume_get":
+                if (reliable)
+                {
+                    var (vol, muted) = WindowsSystemService.GetMasterVolume();
+                    await session.SendAsync(new ControlMessage { Type = "volume_state", Volume = vol, Muted = muted });
+                }
+                break;
+
+            case "volume_set":
+                if (msg.Volume.HasValue)
+                    WindowsSystemService.SetMasterVolume(msg.Volume.Value);
+                if (msg.Muted.HasValue)
+                    WindowsSystemService.SetMasterMute(msg.Muted.Value);
+                break;
+
+            // --- Incoming File Transfer from Phone ---
+            case "file_start":
+                if (!string.IsNullOrWhiteSpace(msg.TransferId) && !string.IsNullOrWhiteSpace(msg.FileName))
+                    FileTransfers.StartIncoming(msg.TransferId, msg.FileName, msg.FileSize ?? 0L);
+                break;
+
+            case "file_chunk":
+                if (!string.IsNullOrWhiteSpace(msg.TransferId) && !string.IsNullOrEmpty(msg.DataBase64))
+                    FileTransfers.WriteChunk(msg.TransferId, msg.DataBase64);
+                break;
+
+            case "file_end":
+                if (!string.IsNullOrWhiteSpace(msg.TransferId))
+                {
+                    var savedPath = FileTransfers.FinishIncoming(msg.TransferId);
+                    if (savedPath is not null)
+                    {
+                        var name = Path.GetFileName(savedPath);
+                        Log($"Received file from {session.DeviceName}: {name}");
+                        if (reliable)
+                            await session.SendAsync(new ControlMessage
+                            {
+                                Type = "file_received",
+                                FileName = name,
+                                Text = $"Saved {name} to Downloads\\AirMouse"
+                            });
+                    }
+                }
+                break;
+
+            // --- Screen Peek (low-FPS encrypted JPEG thumbnails) ---
+            case "screen_peek_start":
+                StartScreenPeek(session);
+                break;
+
+            case "screen_peek_stop":
+                StopScreenPeek(session);
+                break;
+
             case "ping":
                 if (reliable)
                     await session.SendAsync(new ControlMessage { Type = "pong", Ts = msg.Ts });
@@ -622,6 +730,183 @@ public sealed class AirMouseServer : IDisposable
                 DisconnectSession(session, "Client disconnected");
                 break;
         }
+    }
+
+    private async Task HandleCommandAsync(ActiveSession session, string command, bool reliable)
+    {
+        switch (command.ToLowerInvariant())
+        {
+            case "screenshot_full":
+                try
+                {
+                    var fileName = _capture.CaptureFullScreenshot();
+                    Log($"Saved screenshot: {fileName}");
+                    if (reliable)
+                        await session.SendAsync(new ControlMessage
+                        {
+                            Type = "capture_status",
+                            Command = "screenshot_saved",
+                            Text = $"Saved {fileName} (copied)"
+                        });
+                }
+                catch (Exception ex)
+                {
+                    Log($"Screenshot failed: {ex.Message}");
+                    if (reliable)
+                        await session.SendAsync(new ControlMessage
+                        {
+                            Type = "capture_status",
+                            Command = "error",
+                            Text = "Screenshot failed"
+                        });
+                }
+                break;
+
+            case "screenshot_to_phone":
+                try
+                {
+                    var fullPath = _capture.CaptureFullScreenshotPath();
+                    var fileName = Path.GetFileName(fullPath);
+                    Log($"Sending screenshot to phone: {fileName}");
+                    await FileTransfers.SendFileAsync(session, fullPath, isScreenshot: true);
+                    if (reliable)
+                        await session.SendAsync(new ControlMessage
+                        {
+                            Type = "capture_status",
+                            Command = "screenshot_sent",
+                            Text = $"Sent {fileName} to phone"
+                        });
+                }
+                catch (Exception ex)
+                {
+                    Log($"Screenshot to phone failed: {ex.Message}");
+                }
+                break;
+
+            case "power_lock":
+                Log("Locking PC");
+                WindowsSystemService.LockPc();
+                break;
+
+            case "power_sleep":
+                Log("Sleeping PC");
+                WindowsSystemService.SleepPc();
+                break;
+
+            case "power_display_off":
+                Log("Turning off display");
+                WindowsSystemService.TurnOffDisplay();
+                break;
+
+            case "power_restart":
+                Log("Restarting PC");
+                WindowsSystemService.RestartPc();
+                break;
+
+            case "power_shutdown":
+                Log("Shutting down PC");
+                WindowsSystemService.ShutdownPc();
+                break;
+
+            case "screenshot_snip":
+                _capture.TriggerSnippingTool(_injector);
+                Log("Opened Snipping Tool");
+                if (reliable)
+                    await session.SendAsync(new ControlMessage
+                    {
+                        Type = "capture_status",
+                        Command = "snip_opened",
+                        Text = "Snipping Tool opened"
+                    });
+                break;
+
+            case "record_toggle":
+                _capture.ToggleRecording(_injector);
+                var recState = _capture.IsRecording ? "Recording started (Win+Alt+R)" : "Recording stopped";
+                Log(recState);
+                if (reliable)
+                    await session.SendAsync(new ControlMessage
+                    {
+                        Type = "capture_status",
+                        Command = _capture.IsRecording ? "recording_on" : "recording_off",
+                        Text = recState
+                    });
+                break;
+
+            case "record_pause":
+                _capture.TogglePauseRecording(_injector);
+                var pauseState = _capture.IsPaused
+                    ? "Pause sent (Ctrl+Shift+P)"
+                    : "Resume sent (Ctrl+Shift+P)";
+                Log(pauseState);
+                if (reliable)
+                    await session.SendAsync(new ControlMessage
+                    {
+                        Type = "capture_status",
+                        Command = _capture.IsPaused ? "recording_paused" : "recording_on",
+                        Text = pauseState
+                    });
+                break;
+
+            case "record_mic":
+                _capture.ToggleMicMute(_injector);
+                Log("Toggled recording mic (Win+Alt+M)");
+                if (reliable)
+                    await session.SendAsync(new ControlMessage
+                    {
+                        Type = "capture_status",
+                        Command = "mic_toggled",
+                        Text = "Mic toggled (Win+Alt+M)"
+                    });
+                break;
+
+            case "open_screenshots":
+                _capture.OpenScreenshotsFolder();
+                break;
+
+            case "open_captures":
+                _capture.OpenCapturesFolder();
+                break;
+
+            default:
+                _injector.ExecuteCommand(command);
+                break;
+        }
+    }
+
+    private static void StartScreenPeek(ActiveSession session)
+    {
+        StopScreenPeek(session);
+        var peekCts = CancellationTokenSource.CreateLinkedTokenSource(session.Cts.Token);
+        session.PeekCts = peekCts;
+        _ = Task.Run(async () =>
+        {
+            while (!peekCts.Token.IsCancellationRequested)
+            {
+                try
+                {
+                    var b64 = WindowsSystemService.CapturePeekJpegBase64(maxWidth: 640, quality: 55L);
+                    if (!string.IsNullOrEmpty(b64))
+                    {
+                        await session.SendAsync(new ControlMessage
+                        {
+                            Type = "screen_peek_frame",
+                            DataBase64 = b64
+                        });
+                    }
+                    await Task.Delay(650, peekCts.Token);
+                }
+                catch (OperationCanceledException) { break; }
+                catch { break; }
+            }
+        }, peekCts.Token);
+    }
+
+    private static void StopScreenPeek(ActiveSession session)
+    {
+        try { session.PeekCts?.Cancel(); } catch { }
+        try { session.PeekCts?.Dispose(); } catch { }
+        session.PeekCts = null;
     }
 
     private async Task RunHeartbeatLoopAsync(CancellationToken ct)

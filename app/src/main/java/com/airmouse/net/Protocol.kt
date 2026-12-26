@@ -90,7 +90,16 @@ data class ControlMessage(
     val ts: Long? = null,
     val apps: List<PcAppInfo>? = null,
     val appIds: List<String>? = null,
-    val appIcons: List<PcAppIcon>? = null
+    val appIcons: List<PcAppIcon>? = null,
+    // Volume / File transfer / Screen peek
+    val volume: Int? = null,
+    val muted: Boolean? = null,
+    val transferId: String? = null,
+    val fileName: String? = null,
+    val fileSize: Long? = null,
+    val dataBase64: String? = null,
+    val chunkIndex: Int? = null,
+    val totalChunks: Int? = null
 )
 
 object FrameIO {

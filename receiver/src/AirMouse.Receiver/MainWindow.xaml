@@ -3,163 +3,443 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="AirMouse"
         Icon="airmouse.ico"
-        Width="760" Height="640" MinWidth="620" MinHeight="520"
+        Width="920" Height="640" MinWidth="780" MinHeight="560"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource BgBrush}"
-        FontFamily="Segoe UI Variable Text, Segoe UI">
-    <Grid Margin="24">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
+        FontFamily="Segoe UI Variable Text, Segoe UI"
+        AllowDrop="True"
+        Drop="Window_Drop"
+        DragOver="Window_DragOver">
+    <Window.Resources>
+        <Style x:Key="NavButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="13.5" />
+            <Setter Property="Padding" Value="14,11" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="16" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource SurfaceVariantBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
-        <!-- Header -->
-        <DockPanel Grid.Row="0" Margin="0,0,0,18">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                <Border x:Name="StatusPill" CornerRadius="16" Padding="12,6" Margin="0,0,10,0"
-                        Background="{DynamicResource SuccessContainerBrush}">
-                    <TextBlock x:Name="StatusPillText" Text="Listening on Wi-Fi"
-                               FontSize="12" FontWeight="SemiBold"
-                               Foreground="{DynamicResource SuccessBrush}" />
+        <Style x:Key="ActionTile" TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource SurfaceVariantBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Padding" Value="14,12" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="{DynamicResource OutlineBrush}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="14" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Opacity" Value="0.88" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="210" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Left Material 3 Navigation Sidebar -->
+        <Border Grid.Column="0" Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource OutlineBrush}" BorderThickness="0,0,1,0"
+                Padding="16,20">
+            <DockPanel>
+                <!-- Brand Header -->
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="6,0,0,26" VerticalAlignment="Center">
+                    <Image Source="airmouse.ico" Width="30" Height="30" Margin="0,0,10,0" />
+                    <StackPanel>
+                        <TextBlock Text="AirMouse" FontSize="19" FontWeight="Bold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="Desktop Receiver" FontSize="11"
+                                   Foreground="{DynamicResource TextSecondaryBrush}" />
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Bottom connection status card -->
+                <Border DockPanel.Dock="Bottom" CornerRadius="16" Padding="12,10"
+                        Background="{DynamicResource SurfaceVariantBrush}">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse x:Name="SidebarStatusDot" Width="8" Height="8" Margin="0,0,7,0"
+                                     Fill="{DynamicResource PrimaryBrush}" />
+                            <TextBlock x:Name="StatusPillText" Text="Listening on LAN"
+                                       FontSize="12" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                        </StackPanel>
+                        <TextBlock x:Name="SubtitleText" Text="Waiting for phone…"
+                                   FontSize="11" Margin="15,3,0,0" TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource TextSecondaryBrush}" />
+                    </StackPanel>
                 </Border>
-                <Button x:Name="UpdateButton" Content="Updates" Style="{StaticResource TonalButton}"
-                        Click="UpdateButton_Click" Padding="14,6" Margin="0,0,8,0" />
-                <Button x:Name="ThemeToggleButton" Content="Dark" Style="{StaticResource TonalButton}"
-                        Click="ThemeToggleButton_Click" Padding="14,6" />
-            </StackPanel>
 
-            <StackPanel>
-                <TextBlock Text="AirMouse" FontSize="26" FontWeight="SemiBold"
-                           Foreground="{DynamicResource TextPrimaryBrush}" />
-                <TextBlock x:Name="SubtitleText" Text="Ready to connect over local Wi-Fi"
-                           FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
-            </StackPanel>
-        </DockPanel>
+                <!-- Navigation Buttons -->
+                <StackPanel>
+                    <Button x:Name="NavConnect" Content="Connect &amp; QR" Style="{StaticResource NavButton}" Click="NavConnect_Click" />
+                    <Button x:Name="NavShare" Content="Share &amp; Clipboard" Style="{StaticResource NavButton}" Click="NavShare_Click" />
+                    <Button x:Name="NavControls" Content="Volume &amp; Power" Style="{StaticResource NavButton}" Click="NavControls_Click" />
+                    <Button x:Name="NavDevices" Content="Devices &amp; Pad" Style="{StaticResource NavButton}" Click="NavDevices_Click" />
+                    <Button x:Name="NavSettings" Content="Settings" Style="{StaticResource NavButton}" Click="NavSettings_Click" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
 
-        <!-- Main content -->
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-            <StackPanel>
-                <!-- Top row: Pairing Code + Network Info -->
-                <Grid Margin="0,0,0,14">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="1.2*" />
-                        <ColumnDefinition Width="14" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
+        <!-- Main Workspace Content -->
+        <Grid Grid.Column="1" Margin="24,20,24,16">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
 
-                    <!-- Pairing code + QR card -->
-                    <Border Grid.Column="0" Style="{StaticResource CardStyle}">
-                        <DockPanel>
-                            <Border DockPanel.Dock="Right" Background="White" CornerRadius="14"
-                                    Padding="8" Margin="14,0,0,0" VerticalAlignment="Center"
-                                    BorderBrush="{DynamicResource OutlineBrush}" BorderThickness="1">
-                                <Image x:Name="PairingQrImage" Width="116" Height="116"
-                                       RenderOptions.BitmapScalingMode="NearestNeighbor" />
-                            </Border>
-                            <StackPanel VerticalAlignment="Center">
-                                <DockPanel>
-                                    <Button DockPanel.Dock="Right" Content="New code"
-                                            Style="{StaticResource TonalButton}" Padding="10,5"
-                                            Click="NewCodeButton_Click" />
-                                    <TextBlock Text="Pairing code" FontSize="14" FontWeight="SemiBold"
-                                               VerticalAlignment="Center"
+            <!-- PAGE: Connect & QR -->
+            <ScrollViewer x:Name="PageConnect" Grid.Row="0" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock Text="Connect Phone" FontSize="24" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                    <TextBlock Text="Scan the QR code with the AirMouse app or enter the code manually on the same router."
+                               FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,18" />
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.35*" />
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Pairing Code + QR Card -->
+                        <Border Grid.Column="0" Style="{StaticResource CardStyle}">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Right" Background="White" CornerRadius="16"
+                                        Padding="10" Margin="18,0,0,0" VerticalAlignment="Center"
+                                        BorderBrush="{DynamicResource OutlineBrush}" BorderThickness="1">
+                                    <Image x:Name="PairingQrImage" Width="138" Height="138"
+                                           RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                                </Border>
+                                <StackPanel VerticalAlignment="Center">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="New code"
+                                                Style="{StaticResource TonalButton}" Padding="10,5"
+                                                Click="NewCodeButton_Click" />
+                                        <TextBlock Text="Pairing code" FontSize="13" FontWeight="SemiBold"
+                                                   VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    </DockPanel>
+                                    <TextBlock x:Name="PairingCodeText" Text="000 000"
+                                               FontSize="38" FontWeight="Bold" Margin="0,12,0,2"
+                                               Foreground="{DynamicResource PrimaryBrush}" />
+                                    <TextBlock x:Name="PairingTimerText" Text="Expires in 2:00"
+                                               FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    <TextBlock Text="AES-256-GCM · Local network only"
+                                               FontSize="11" Margin="0,10,0,0"
                                                Foreground="{DynamicResource TextSecondaryBrush}" />
-                                </DockPanel>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
 
-                                <TextBlock x:Name="PairingCodeText" Text="000 000"
-                                           FontSize="36" FontWeight="Bold" Margin="0,10,0,2"
+                        <!-- Network Info Card -->
+                        <Border Grid.Column="2" Style="{StaticResource CardStyle}">
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="This PC on LAN / Wi-Fi" FontSize="13" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextSecondaryBrush}" />
+                                <TextBlock x:Name="IpAddressesText" Text="Detecting…"
+                                           FontSize="22" FontWeight="Bold" Margin="0,10,0,6"
+                                           TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <TextBlock Text="TCP 45801 · UDP 45802 · Disc. 45800"
+                                           FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                <TextBlock Text="Works with Ethernet PC + Wi-Fi phone"
+                                           FontSize="11.5" Margin="0,8,0,0"
                                            Foreground="{DynamicResource PrimaryBrush}" />
-                                <TextBlock x:Name="PairingTimerText" Text="Expires in 2:00"
-                                           FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
-                                <TextBlock Text="Scan QR with AirMouse app"
-                                           FontSize="11" Margin="0,6,0,0"
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- PAGE: Share & Clipboard -->
+            <ScrollViewer x:Name="PageShare" Grid.Row="0" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                <StackPanel>
+                    <TextBlock Text="Share &amp; Clipboard" FontSize="24" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                    <TextBlock Text="Two-way encrypted file, link, and clipboard transfer with your connected phone."
+                               FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,18" />
+
+                    <Grid Margin="0,0,0,14">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="14" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Send File Drop Zone Card -->
+                        <Border Grid.Column="0" Style="{StaticResource CardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="Send file to phone" FontSize="15" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <Border CornerRadius="14" Margin="0,10,0,12" Padding="14,18"
+                                        Background="{DynamicResource SurfaceVariantBrush}"
+                                        BorderBrush="{DynamicResource OutlineBrush}" BorderThickness="1">
+                                    <TextBlock Text="Drag &amp; drop any file anywhere on this window, or browse below."
+                                               FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
+                                               Foreground="{DynamicResource TextSecondaryBrush}" />
+                                </Border>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="Browse &amp; Send" Style="{StaticResource FilledButton}"
+                                            Click="SendFileButton_Click" Margin="0,0,8,0" />
+                                    <Button Content="Open Downloads" Style="{StaticResource TonalButton}"
+                                            Click="OpenDownloadsButton_Click" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Clipboard & Link Sync Card -->
+                        <Border Grid.Column="2" Style="{StaticResource CardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="Clipboard &amp; Links" FontSize="15" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,10" />
+                                <Button Content="Send PC Clipboard to Phone" Style="{StaticResource TonalButton}"
+                                        Click="SendClipboardButton_Click" HorizontalAlignment="Stretch" Margin="0,0,0,12" />
+                                <TextBlock Text="Send URL to open on phone" FontSize="12"
+                                           Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="Send" Style="{StaticResource FilledButton}"
+                                            Padding="14,8" Margin="8,0,0,0" Click="SendUrlButton_Click" />
+                                    <TextBox x:Name="ShareUrlBox" Padding="10,7" FontSize="12.5"
+                                             Background="{DynamicResource SurfaceVariantBrush}"
+                                             Foreground="{DynamicResource TextPrimaryBrush}"
+                                             BorderBrush="{DynamicResource OutlineBrush}" BorderThickness="1" />
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <!-- Transfer History Card -->
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel>
+                            <TextBlock Text="Recent transfers" FontSize="15" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,10" />
+                            <TextBlock x:Name="NoTransfersText"
+                                       Text="No files transferred yet in this session. Files from your phone save to Downloads\AirMouse."
+                                       FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <ItemsControl x:Name="TransfersList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{DynamicResource SurfaceVariantBrush}"
+                                                CornerRadius="12" Padding="12,8" Margin="0,0,0,6">
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding Timestamp}" FontSize="11.5"
+                                                           VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding SizeText}" FontSize="11.5"
+                                                           Margin="0,0,12,0" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource TextSecondaryBrush}" />
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding FileName}" FontSize="13" FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                                                    <TextBlock Text="{Binding Direction}" FontSize="11"
+                                                               Foreground="{DynamicResource PrimaryBrush}" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- PAGE: Volume & Power -->
+            <ScrollViewer x:Name="PageControls" Grid.Row="0" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                <StackPanel>
+                    <TextBlock Text="Volume &amp; Power" FontSize="24" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                    <TextBlock Text="Quick desktop audio, capture, and power actions (also controllable from your phone)."
+                               FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,18" />
+
+                    <!-- Volume Card -->
+                    <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,10">
+                                <TextBlock x:Name="VolumePercentText" DockPanel.Dock="Right" Text="50%"
+                                           FontSize="15" FontWeight="Bold" Foreground="{DynamicResource PrimaryBrush}" />
+                                <TextBlock Text="Master Volume" FontSize="15" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}" />
+                            </DockPanel>
+                            <DockPanel>
+                                <Button x:Name="MuteToggleBtn" DockPanel.Dock="Right" Content="Mute"
+                                        Style="{StaticResource TonalButton}" Margin="12,0,0,0"
+                                        Click="MuteToggleBtn_Click" />
+                                <Slider x:Name="MasterVolumeSlider" Minimum="0" Maximum="100" Value="50"
+                                        VerticalAlignment="Center" ValueChanged="MasterVolumeSlider_ValueChanged" />
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Power Controls Card -->
+                    <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14">
+                        <StackPanel>
+                            <TextBlock Text="Power Controls" FontSize="15" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,12" />
+                            <UniformGrid Columns="3">
+                                <Button Content="Lock PC" Style="{StaticResource ActionTile}" Margin="0,0,8,8" Click="PowerLock_Click" />
+                                <Button Content="Display Off" Style="{StaticResource ActionTile}" Margin="4,0,4,8" Click="PowerDisplayOff_Click" />
+                                <Button Content="Sleep" Style="{StaticResource ActionTile}" Margin="8,0,0,8" Click="PowerSleep_Click" />
+                                <Button Content="Restart PC" Style="{StaticResource ActionTile}" Margin="0,0,8,0" Click="PowerRestart_Click" />
+                                <Button Content="Shutdown PC" Style="{StaticResource ActionTile}" Margin="4,0,4,0" Click="PowerShutdown_Click" />
+                            </UniformGrid>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- PAGE: Devices & Virtual Gamepad -->
+            <ScrollViewer x:Name="PageDevices" Grid.Row="0" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                <StackPanel>
+                    <TextBlock Text="Devices &amp; Gamepad" FontSize="24" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                    <TextBlock Text="Manage paired Android phones and the optional Xbox 360 virtual controller driver."
+                               FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,18" />
+
+                    <!-- Virtual Gamepad Card -->
+                    <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button x:Name="InstallDriverButton" Content="Get ViGEmBus"
+                                        Style="{StaticResource TonalButton}" Margin="0,0,8,0"
+                                        Click="InstallDriverButton_Click" />
+                                <Button Content="Recheck" Style="{StaticResource TonalButton}"
+                                        Click="RecheckDriverButton_Click" />
+                            </StackPanel>
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                <TextBlock Text="Virtual Gamepad (Xbox 360)" FontSize="15" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <TextBlock x:Name="GamepadStatusText" Text="Checking ViGEmBus driver…"
+                                           FontSize="13" Margin="0,3,0,0"
                                            Foreground="{DynamicResource TextSecondaryBrush}" />
                             </StackPanel>
                         </DockPanel>
                     </Border>
 
-                    <!-- Network card -->
-                    <Border Grid.Column="2" Style="{StaticResource CardStyle}">
+                    <!-- Paired Phones Card -->
+                    <Border Style="{StaticResource CardStyle}">
                         <StackPanel>
-                            <TextBlock Text="This PC on LAN / Wi-Fi" FontSize="14" FontWeight="SemiBold"
+                            <TextBlock Text="Paired phones" FontSize="15" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,10" />
+                            <TextBlock x:Name="NoDevicesText"
+                                       Text="No phones paired yet. Open AirMouse on your phone and scan the QR code."
+                                       FontSize="13" TextWrapping="Wrap"
                                        Foreground="{DynamicResource TextSecondaryBrush}" />
-                            <TextBlock x:Name="IpAddressesText" Text="Detecting..."
-                                       FontSize="18" FontWeight="SemiBold" Margin="0,10,0,4"
-                                       TextWrapping="Wrap"
-                                       Foreground="{DynamicResource TextPrimaryBrush}" />
-                            <TextBlock Text="TCP 45801 · UDP 45802 · Disc. 45800"
-                                       FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
-                            <TextBlock Text="Local network only · AES-256-GCM"
-                                       FontSize="11" Margin="0,6,0,0"
-                                       Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <ItemsControl x:Name="PairedDevicesList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{DynamicResource SurfaceVariantBrush}"
+                                                CornerRadius="14" Padding="14,10" Margin="0,0,0,8">
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Right" Content="Unpair"
+                                                        Style="{StaticResource TextButton}"
+                                                        Tag="{Binding DeviceId}"
+                                                        Click="UnpairButton_Click" />
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding DeviceName}" FontSize="14" FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                                                    <TextBlock Text="{Binding Status}" FontSize="12"
+                                                               Foreground="{DynamicResource TextSecondaryBrush}" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                         </StackPanel>
                     </Border>
-                </Grid>
+                </StackPanel>
+            </ScrollViewer>
 
-                <!-- Virtual gamepad card -->
-                <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14">
-                    <DockPanel>
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button x:Name="InstallDriverButton" Content="Get ViGEmBus"
-                                    Style="{StaticResource TonalButton}" Margin="0,0,8,0"
-                                    Click="InstallDriverButton_Click" />
-                            <Button Content="Recheck" Style="{StaticResource TonalButton}"
-                                    Click="RecheckDriverButton_Click" />
+            <!-- PAGE: Settings -->
+            <ScrollViewer x:Name="PageSettings" Grid.Row="0" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                <StackPanel>
+                    <TextBlock Text="Settings" FontSize="24" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                    <TextBlock Text="Customize startup, system tray behavior, appearance, and updates."
+                               FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,18" />
+
+                    <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,16">
+                                <Button x:Name="ThemeToggleButton" DockPanel.Dock="Right" Content="Dark Mode"
+                                        Style="{StaticResource TonalButton}" Click="ThemeToggleButton_Click" />
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Appearance" FontSize="15" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                                    <TextBlock Text="Switch between Material Light and Dark themes" FontSize="12"
+                                               Foreground="{DynamicResource TextSecondaryBrush}" />
+                                </StackPanel>
+                            </DockPanel>
+
+                            <CheckBox x:Name="AutoStartCheck" Content="Start AirMouse Receiver automatically when Windows starts"
+                                      FontSize="13.5" Foreground="{DynamicResource TextPrimaryBrush}"
+                                      Margin="0,0,0,10" Click="AutoStartCheck_Click" />
+
+                            <CheckBox x:Name="MinimizeToTrayCheck" Content="Minimize to Windows system tray when closing this window"
+                                      IsChecked="True" FontSize="13.5"
+                                      Foreground="{DynamicResource TextPrimaryBrush}" />
                         </StackPanel>
-                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                            <TextBlock Text="Virtual Gamepad (Xbox 360)" FontSize="15" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextPrimaryBrush}" />
-                            <TextBlock x:Name="GamepadStatusText"
-                                       Text="Checking ViGEmBus driver..."
-                                       FontSize="13" Margin="0,3,0,0"
-                                       Foreground="{DynamicResource TextSecondaryBrush}" />
-                        </StackPanel>
-                    </DockPanel>
-                </Border>
+                    </Border>
 
-                <!-- Paired devices card -->
-                <Border Style="{StaticResource CardStyle}">
-                    <StackPanel>
-                        <TextBlock Text="Paired phones" FontSize="15" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,10" />
-                        <TextBlock x:Name="NoDevicesText"
-                                   Text="No phones paired yet. Open AirMouse on your phone and enter the pairing code above."
-                                   FontSize="13" TextWrapping="Wrap"
-                                   Foreground="{DynamicResource TextSecondaryBrush}" />
-                        <ItemsControl x:Name="PairedDevicesList">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Border Background="{DynamicResource SurfaceVariantBrush}"
-                                            CornerRadius="14" Padding="14,10" Margin="0,0,0,8">
-                                        <DockPanel>
-                                            <Button DockPanel.Dock="Right" Content="Unpair"
-                                                    Style="{StaticResource TextButton}"
-                                                    Tag="{Binding DeviceId}"
-                                                    Click="UnpairButton_Click" />
-                                            <StackPanel>
-                                                <TextBlock Text="{Binding DeviceName}" FontSize="14"
-                                                           FontWeight="SemiBold"
-                                                           Foreground="{DynamicResource TextPrimaryBrush}" />
-                                                <TextBlock Text="{Binding Status}" FontSize="12"
-                                                           Foreground="{DynamicResource TextSecondaryBrush}" />
-                                            </StackPanel>
-                                        </DockPanel>
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </StackPanel>
-                </Border>
-            </StackPanel>
-        </ScrollViewer>
+                    <Border Style="{StaticResource CardStyle}">
+                        <DockPanel>
+                            <Button x:Name="UpdateButton" DockPanel.Dock="Right" Content="Check for updates"
+                                    Style="{StaticResource FilledButton}" Click="UpdateButton_Click" />
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="AirMouse Receiver v1.1.0" FontSize="15" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <TextBlock Text="Check GitHub Releases for newer Windows builds" FontSize="12"
+                                           Foreground="{DynamicResource TextSecondaryBrush}" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
 
-        <!-- Footer log -->
-        <Border Grid.Row="2" Margin="0,12,0,0" CornerRadius="14" Padding="12,8"
-                Background="{DynamicResource SurfaceVariantBrush}">
-            <TextBlock x:Name="LastLogText" Text="Starting receiver..."
-                       FontSize="12" TextTrimming="CharacterEllipsis"
-                       Foreground="{DynamicResource TextSecondaryBrush}" />
-        </Border>
+            <!-- Footer Status Log -->
+            <Border Grid.Row="1" Margin="0,14,0,0" CornerRadius="14" Padding="12,8"
+                    Background="{DynamicResource SurfaceVariantBrush}">
+                <TextBlock x:Name="LastLogText" Text="Starting receiver…"
+                           FontSize="12" TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource TextSecondaryBrush}" />
+            </Border>
+        </Grid>
     </Grid>
 </Window>
